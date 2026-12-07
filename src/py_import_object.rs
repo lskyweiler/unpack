@@ -370,6 +370,13 @@ pub fn recursive_serialize_py_object<'py>(
 
         return Ok(r_dict.into_any());
     }
+    if value.is_instance_of::<PyType>() {
+        let py_cls = value.cast_into::<PyType>()?;
+        let import_path = utils::get_obj_import_path(&py_cls)?;
+        let r_str = PyString::new(py_cls.py(), &import_path);
+        return Ok(r_str.into_any());
+    }
+
     if value.is_instance_of::<PyList>()
         || value.is_instance_of::<PyTuple>()
         || value.is_instance_of::<PySet>()
@@ -390,17 +397,18 @@ pub fn recursive_serialize_py_object<'py>(
         return Ok(r_dict.into_any());
     }
     if value.hasattr("__dict__")? {
-        let members = value.getattr("__dict__")?.cast_into::<PyDict>()?;
+        let members = value.getattr("__dict__")?.cast_into::<PyMapping>()?;
 
         let data = PyDict::new(value.py());
-        for (k, v) in members.iter() {
+        for item in members.items()?.try_iter()? {
+            let (k, v): (Bound<'py, PyAny>, Bound<'py, PyAny>) = item?.extract()?;
             let name: String = k.extract()?;
             if name.starts_with("_") && !config.dump_privates {
                 continue;
             }
             let s_k = recursive_serialize_py_object(k, config)?;
             let s_v = recursive_serialize_py_object(v, config)?;
-            data.set_item(s_k, s_v)?;
+            data.set_item(s_k, s_v)?
         }
         let r_dict = PyDict::new(value.py());
         r_dict.set_item(&config.data_key, data)?;
