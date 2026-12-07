@@ -392,7 +392,7 @@ pub fn recursive_serialize_py_object<'py>(
         for (k, v) in value.cast_into::<PyDict>()?.iter() {
             let s_k = recursive_serialize_py_object(k, config)?;
             let s_v = recursive_serialize_py_object(v, config)?;
-            r_dict.set_item(s_k, s_v)?
+            r_dict.set_item(s_k, s_v)?;
         }
         return Ok(r_dict.into_any());
     }
